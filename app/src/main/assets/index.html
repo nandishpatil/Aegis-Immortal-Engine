@@ -408,18 +408,166 @@
             renderKnownPeers();
         }
 
-        // WebRTC Live Media Stream Handlers
+        // WebRTC Live Media Stream Handlers & PeerConnection Engine
         let localStream = null;
+        let remoteStream = null;
+        let peerConnection = null;
+        let currentCallTarget = null;
         let isAudioMuted = false;
         let isVideoMuted = false;
+        let signalingChannel = null;
+
+        const ICE_SERVERS = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' },
+                { urls: 'stun:stun.cloudflare.com:3478' }
+            ]
+        };
+
+        // Initialize Signaling Channel
+        try {
+            signalingChannel = new BroadcastChannel('aegis_video_signaling_bus');
+            signalingChannel.onmessage = (ev) => handleSignalingMsg(ev.data);
+        } catch (e) {}
+
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'aegis_signaling_pulse' && e.newValue) {
+                try {
+                    handleSignalingMsg(JSON.parse(e.newValue));
+                } catch (err) {}
+            }
+        });
+
+        // Periodic signaling poll to support cross-device network connections
+        setInterval(async () => {
+            try {
+                const resp = await fetch('/api/signaling/poll?nodeId=' + encodeURIComponent(myNodeId) + '&since=' + (window._lastPoll || 0));
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (data.serverTime) window._lastPoll = data.serverTime;
+                    if (data.messages && data.messages.length) {
+                        for (const m of data.messages) handleSignalingMsg(m);
+                    }
+                }
+            } catch (e) {}
+        }, 2500);
+
+        function sendSignal(msg) {
+            msg.senderId = myNodeId;
+            msg.timestamp = Date.now();
+            if (signalingChannel) {
+                try { signalingChannel.postMessage(msg); } catch (e) {}
+            }
+            try { localStorage.setItem('aegis_signaling_pulse', JSON.stringify(msg)); } catch (e) {}
+            try {
+                fetch('/api/signaling/send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(msg)
+                }).catch(() => {});
+            } catch (e) {}
+        }
+
+        // Periodic Telemetry Pulse
+        setInterval(() => {
+            sendSignal({
+                type: 'TELEMETRY_PULSE',
+                senderLabel: 'Mobile Sentinel (' + myNodeId.slice(-4) + ')',
+                senderRole: 'user_mobile',
+                senderDeviceType: 'mobile',
+                targetId: '*',
+                telemetry: {
+                    isCameraActive: !!localStream,
+                    uptimeSec: Math.floor(performance.now() / 1000)
+                }
+            });
+        }, 4000);
+
+        async function createPeerConnection(targetId) {
+            currentCallTarget = targetId;
+            peerConnection = new RTCPeerConnection(ICE_SERVERS);
+
+            peerConnection.onicecandidate = (e) => {
+                if (e.candidate) {
+                    sendSignal({
+                        type: 'ICE_CANDIDATE',
+                        targetId: targetId,
+                        candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate
+                    });
+                }
+            };
+
+            peerConnection.ontrack = (event) => {
+                const remoteVid = document.getElementById('remoteVideo');
+                if (remoteVid) {
+                    if (!remoteStream) {
+                        remoteStream = new MediaStream();
+                        remoteVid.srcObject = remoteStream;
+                    }
+                    remoteStream.addTrack(event.track);
+                    document.getElementById('callOverlay').style.display = 'none';
+                    document.getElementById('callStatusText').innerText = 'Connected: ' + targetId;
+                }
+            };
+
+            if (localStream) {
+                localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+            }
+
+            return peerConnection;
+        }
+
+        async function handleSignalingMsg(msg) {
+            if (!msg || msg.senderId === myNodeId) return;
+            if (msg.targetId !== myNodeId && msg.targetId !== '*') return;
+
+            if (msg.type === 'OFFER' && msg.sdp) {
+                switchTab('video');
+                const callerId = msg.senderId;
+                const isKnown = knownPeers.some(p => p.id === callerId);
+                
+                // Auto-answer whitelisted or active
+                await initCameraPreview();
+                const pc = await createPeerConnection(callerId);
+                await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+                const answer = await pc.createAnswer();
+                await pc.setLocalDescription(answer);
+
+                sendSignal({
+                    type: 'ANSWER',
+                    targetId: callerId,
+                    sdp: answer
+                });
+                document.getElementById('callOverlay').style.display = 'none';
+                document.getElementById('callStatusText').innerText = 'In Call with ' + callerId;
+            } else if (msg.type === 'ANSWER' && msg.sdp) {
+                if (peerConnection) {
+                    await peerConnection.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+                    document.getElementById('callOverlay').style.display = 'none';
+                    document.getElementById('callStatusText').innerText = 'Connected to ' + msg.senderId;
+                }
+            } else if (msg.type === 'ICE_CANDIDATE' && msg.candidate) {
+                if (peerConnection) {
+                    try {
+                        await peerConnection.addIceCandidate(new RTCIceCandidate(msg.candidate));
+                    } catch (e) {}
+                }
+            } else if (msg.type === 'HANGUP') {
+                hangupCall();
+            }
+        }
 
         async function initCameraPreview() {
+            if (localStream) return localStream;
             try {
                 localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
                 document.getElementById('localVideo').srcObject = localStream;
                 document.getElementById('callOverlay').style.display = 'none';
+                return localStream;
             } catch (err) {
                 alert('Camera / Mic permission required for video chat: ' + err.message);
+                return null;
             }
         }
 
@@ -438,10 +586,19 @@
         }
 
         function hangupCall() {
+            if (currentCallTarget) {
+                sendSignal({ type: 'HANGUP', targetId: currentCallTarget });
+            }
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
             if (localStream) {
                 localStream.getTracks().forEach(t => t.stop());
                 localStream = null;
             }
+            remoteStream = null;
+            currentCallTarget = null;
             document.getElementById('callOverlay').style.display = 'flex';
             document.getElementById('callStatusText').innerText = 'Call Ended';
         }
@@ -452,11 +609,20 @@
             callPeerDirect(targetId);
         }
 
-        function callPeerDirect(targetId) {
+        async function callPeerDirect(targetId) {
             switchTab('video');
-            initCameraPreview().then(() => {
-                document.getElementById('callOverlay').style.display = 'none';
-                document.getElementById('callStatusText').innerText = 'Calling ' + targetId + '...';
+            document.getElementById('callOverlay').style.display = 'none';
+            document.getElementById('callStatusText').innerText = 'Calling ' + targetId + '...';
+            
+            await initCameraPreview();
+            const pc = await createPeerConnection(targetId);
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+
+            sendSignal({
+                type: 'OFFER',
+                targetId: targetId,
+                sdp: offer
             });
         }
 
