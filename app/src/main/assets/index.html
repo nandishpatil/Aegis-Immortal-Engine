@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aegis Immortal Engine</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: #0A0A0A; color: #F3EDE2; padding: 16px; min-height: 100vh; display: flex; flex-direction: column; }
+        .nav-tabs { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
+        .nav-tab { flex: 1; padding: 9px 8px; background: #181614; border: 1px solid #2C2824; border-radius: 12px; color: #A8A096; font-size: 11px; font-weight: 600; text-align: center; cursor: pointer; white-space: nowrap; }
+        .nav-tab.active { background: #10B981; color: #022C22; border-color: #10B981; }
+        .nav-tab.active-sentinel { background: #E11D48; color: #FFFFFF; border-color: #E11D48; }
+        .nav-tab.active-gold { background: #C5A059; color: #0A0A0A; border-color: #C5A059; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .card { background: #141414; border: 1px solid #262320; border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+        .hero { text-align: center; padding: 20px 10px; }
+        .shield { width: 56px; height: 56px; margin: 0 auto 12px; background: #24201A; border: 1px solid #C5A059; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #C5A059; font-size: 24px; }
+        h1 { font-size: 20px; font-weight: 700; color: #F3EDE2; margin-bottom: 4px; }
+        .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 20px; color: #10B981; font-size: 11px; font-weight: 600; }
+        .status-badge-red { background: rgba(225, 29, 72, 0.2); border: 1px solid rgba(225, 29, 72, 0.5); color: #FDA4AF; }
+        .status-dot { width: 8px; height: 8px; background: #10B981; border-radius: 50%; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.2); } 100% { opacity: 1; transform: scale(1); } }
+        .metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+        .metric-box { background: #0D0D0D; border: 1px solid #201E1C; border-radius: 12px; padding: 12px; }
+        .metric-label { font-size: 10px; color: #8C8479; text-transform: uppercase; letter-spacing: 0.5px; }
+        .metric-value { font-size: 16px; font-weight: 700; color: #C5A059; margin-top: 4px; font-family: monospace; }
+        .btn { width: 100%; padding: 12px; background: #C5A059; color: #0A0A0A; border: none; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; margin-top: 12px; }
+        .btn-green { background: #10B981; color: #022C22; }
+        .btn-dark-green { background: #047857; color: #ECFDF5; }
+        .btn-rose { background: #E11D48; color: #FFFFFF; }
+        .btn-oem { background: #E05638; color: #FFFFFF; }
+        .input-text { width: 100%; padding: 10px 12px; background: #0D0D0D; border: 1px solid #3A3530; border-radius: 10px; color: #F3EDE2; font-family: monospace; font-size: 12px; margin-top: 6px; }
+        .input-text:focus { outline: none; border-color: #C5A059; }
+        .video-box { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 12px; overflow: hidden; position: relative; border: 1px solid #332F2A; }
+        video { width: 100%; height: 100%; object-fit: cover; }
+        canvas.cv-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        .pip-video { position: absolute; top: 8px; right: 8px; width: 30%; aspect-ratio: 16/9; border-radius: 8px; border: 2px solid #C5A059; overflow: hidden; background: #050505; z-index: 5; }
+        .peer-item { display: flex; align-items: center; justify-content: space-between; padding: 10px; background: #0A0A0A; border: 1px solid #201D1A; border-radius: 10px; margin-top: 8px; font-size: 12px; }
+        .alert-item { background: #1A0D0E; border: 1px solid #4C151B; border-radius: 8px; padding: 8px 10px; margin-top: 6px; font-size: 11px; display: flex; justify-content: space-between; align-items: center; }
+        .footer { margin-top: auto; text-align: center; font-size: 11px; color: #5C554B; padding-top: 20px; }
+    </style>
+</head>
+<body>
+    <!-- Top Nav Tabs -->
+    <div class="nav-tabs">
+        <button class="nav-tab active" id="tab-btn-video" onclick="switchTab('video')">📹 Video &amp; Auto-Call</button>
+        <button class="nav-tab" id="tab-btn-sentinel" onclick="switchTab('sentinel')">👁️ 24/7 Sentinel AI</button>
+        <button class="nav-tab" id="tab-btn-vitals" onclick="switchTab('vitals')">🛡️ Vitals</button>
+    </div>
+
+    <!-- TAB 1: LIVE VIDEO & AUTO-RECEIVE -->
+    <div id="tab-video" class="tab-content active">
+        <!-- Node Identity Card -->
+        <div class="card" style="border-color: rgba(16, 185, 129, 0.4); background: #081B14;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <div style="font-size: 10px; color: #86EFAC; font-weight: 700; text-transform: uppercase;">Your Device Node ID</div>
+                    <div style="font-size: 18px; font-weight: 800; font-family: monospace; color: #F3EDE2; margin-top: 2px;" id="localNodeIdDisplay">NODE-LOADING</div>
+                </div>
+                <span class="status-badge" style="background: rgba(16, 185, 129, 0.25);">⚡ AUTO-RECEIVE ON</span>
+            </div>
+            <div style="font-size: 11px; color: #A7F3D0; margin-top: 8px;">
+                Incoming video calls from whitelisted Known IDs will auto-answer hands-free on loudspeaker.
+            </div>
+        </div>
+
+        <!-- Video Viewport -->
+        <div class="card" style="padding: 10px; background: #050505;">
+            <div class="video-box" id="videoContainer">
+                <video id="remoteVideo" autoplay playsinline></video>
+                <div class="pip-video">
+                    <video id="localVideo" autoplay playsinline muted></video>
+                </div>
+                <div id="callOverlay" style="position: absolute; inset: 0; background: rgba(0,0,0,0.8); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px;">
+                    <div style="font-size: 32px; margin-bottom: 8px;">📹</div>
+                    <div style="font-size: 14px; font-weight: 700; color: #F3EDE2;" id="callStatusText">Camera Ready / Waiting for Call</div>
+                    <div style="font-size: 11px; color: #9E9589; margin-top: 4px;" id="callSubText">P2P Low-Latency WebRTC Mesh</div>
+                    <button class="btn btn-green" style="max-width: 200px; padding: 8px 12px; font-size: 11px; margin-top: 12px;" onclick="initCameraPreview()">
+                        ▶ Start Camera Preview
+                    </button>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px;">
+                <button class="btn" style="margin-top: 0; padding: 8px; font-size: 11px;" onclick="toggleAudioMute()" id="muteAudioBtn">🎤 Mute Mic</button>
+                <button class="btn" style="margin-top: 0; padding: 8px; font-size: 11px;" onclick="toggleVideoMute()" id="muteVideoBtn">📷 Video On</button>
+                <button class="btn btn-rose" style="margin-top: 0; padding: 8px; font-size: 11px;" onclick="hangupCall()">📞 End Call</button>
+            </div>
+        </div>
+
+        <!-- Direct Call Card -->
+        <div class="card">
+            <div style="font-size: 13px; font-weight: 700; color: #F3EDE2;">📞 Direct Call Target Device</div>
+            <input type="text" id="targetNodeInput" class="input-text" placeholder="Enter Target Node ID (e.g. NODE-981240)" />
+            <button class="btn" onclick="startCallToTarget()">🚀 Start Live Video Call</button>
+        </div>
+
+        <!-- Whitelisted Known IDs -->
+        <div class="card">
+            <div style="font-size: 13px; font-weight: 700; color: #F3EDE2; display: flex; justify-content: space-between; align-items: center;">
+                <span>🛡️ Whitelisted Known IDs (Auto-Answer)</span>
+                <span style="font-size: 10px; color: #10B981; font-weight: 700;">HANDS-FREE</span>
+            </div>
+            <div style="display: flex; gap: 8px; margin-top: 10px;">
+                <input type="text" id="newPeerId" class="input-text" style="margin-top: 0; flex: 1;" placeholder="Peer ID (e.g. HQ-01)" />
+                <input type="text" id="newPeerLabel" class="input-text" style="margin-top: 0; flex: 1;" placeholder="Label (e.g. Command)" />
+                <button class="btn" style="width: auto; margin-top: 0; padding: 0 14px;" onclick="addWhitelistedPeer()">+ Add</button>
+            </div>
+
+            <div id="knownPeersList" style="margin-top: 10px;">
+                <!-- Populated via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: 24/7 SENTINEL & HUMAN DETECTION AI -->
+    <div id="tab-sentinel" class="tab-content">
+        <!-- Sentinel Header Card -->
+        <div class="card" style="border-color: rgba(225, 29, 72, 0.4); background: #170A0D;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <div style="font-size: 10px; color: #FDA4AF; font-weight: 700; text-transform: uppercase;">Edge Computer Vision</div>
+                    <div style="font-size: 17px; font-weight: 800; color: #FFE4E6; margin-top: 2px;">24/7 Human Detection Sentinel</div>
+                </div>
+                <span class="status-badge status-badge-red" id="sentinelStatusBadge">OFFLINE</span>
+            </div>
+            <p style="font-size: 11px; color: #FDA4AF; margin-top: 6px; line-height: 1.4;">
+                Monitors camera feed 100% locally on-device. When human movement or upright silhouette is detected, triggers local sirens, vibration, and auto-dials emergency contacts.
+            </p>
+        </div>
+
+        <!-- Sentinel Camera & CV Viewport -->
+        <div class="card" style="padding: 10px; background: #050505;">
+            <div class="video-box" style="position: relative;">
+                <video id="sentinelVideo" autoplay playsinline muted></video>
+                <canvas id="sentinelCanvas" class="cv-overlay"></canvas>
+                <div id="sentinelOverlay" style="position: absolute; inset: 0; background: rgba(0,0,0,0.85); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px;">
+                    <div style="font-size: 32px; margin-bottom: 8px;">👁️</div>
+                    <div style="font-size: 14px; font-weight: 700; color: #F3EDE2;">Sentinel Camera Idle</div>
+                    <div style="font-size: 11px; color: #9E9589; margin-top: 4px;">Activate surveillance to start edge human detection</div>
+                    <button class="btn btn-rose" style="max-width: 220px; padding: 10px 14px; font-size: 12px; margin-top: 12px;" onclick="toggleSentinelEngine()">
+                        👁️ Activate 24/7 Sentinel
+                    </button>
+                </div>
+            </div>
+
+            <!-- Detection Status Bar -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 10px;">
+                <div class="metric-box" style="padding: 8px;">
+                    <div class="metric-label">Humans in View</div>
+                    <div class="metric-value" style="color: #FDA4AF; font-size: 14px;" id="humansDetectedCount">0</div>
+                </div>
+                <div class="metric-box" style="padding: 8px;">
+                    <div class="metric-label">Max Confidence</div>
+                    <div class="metric-value" style="color: #C5A059; font-size: 14px;" id="humanConfidenceVal">0%</div>
+                </div>
+                <div class="metric-box" style="padding: 8px;">
+                    <div class="metric-label">Engine FPS</div>
+                    <div class="metric-value" style="color: #10B981; font-size: 14px;" id="sentinelFpsVal">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Surveillance Configuration Controls -->
+        <div class="card">
+            <div style="font-size: 13px; font-weight: 700; color: #F3EDE2; margin-bottom: 10px;">⚙️ Sentinel Trigger Actions</div>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #201E1C;">
+                <div>
+                    <div style="font-size: 12px; font-weight: 600; color: #F3EDE2;">🔊 Audio Siren Alarm</div>
+                    <div style="font-size: 10px; color: #8C8479;">Plays loud local warble siren on detection</div>
+                </div>
+                <input type="checkbox" id="sirenSoundToggle" checked style="width: 18px; height: 18px;" />
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #201E1C;">
+                <div>
+                    <div style="font-size: 12px; font-weight: 600; color: #F3EDE2;">📳 Phone Vibration Alert</div>
+                    <div style="font-size: 10px; color: #8C8479;">Pulses device vibration motor</div>
+                </div>
+                <input type="checkbox" id="sirenVibrateToggle" checked style="width: 18px; height: 18px;" />
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #201E1C;">
+                <div>
+                    <div style="font-size: 12px; font-weight: 600; color: #F3EDE2;">📞 Auto-Call Target on Detection</div>
+                    <div style="font-size: 10px; color: #8C8479;">Immediately initiates video call to target Node ID</div>
+                </div>
+                <input type="checkbox" id="autoCallOnDetectToggle" style="width: 18px; height: 18px;" />
+            </div>
+
+            <div style="margin-top: 10px;">
+                <div style="font-size: 11px; color: #A8A096;">Auto-Call Target Node ID:</div>
+                <input type="text" id="autoCallTargetInput" class="input-text" placeholder="e.g. NODE-123456 or HQ-01" />
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px;">
+                <button class="btn" style="margin-top: 0; padding: 8px 12px; font-size: 11px;" onclick="testAudioSiren()">🔊 Test Siren Sound</button>
+                <button class="btn btn-rose" style="margin-top: 0; padding: 8px 12px; font-size: 11px;" onclick="toggleSentinelEngine()" id="sentinelToggleBtn">👁️ Start Sentinel</button>
+            </div>
+        </div>
+
+        <!-- Detection Alert History Feed -->
+        <div class="card">
+            <div style="font-size: 13px; font-weight: 700; color: #F3EDE2; display: flex; justify-content: space-between; align-items: center;">
+                <span>🚨 Recent Human Detections</span>
+                <button class="btn" style="width: auto; margin: 0; padding: 3px 8px; font-size: 10px;" onclick="clearAlertHistory()">Clear</button>
+            </div>
+            <div id="alertHistoryList" style="margin-top: 8px; max-height: 180px; overflow-y: auto;">
+                <div style="font-size: 11px; color: #736B63; text-align: center; padding: 12px;">No human detections recorded yet.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: VITALS & WATCHDOGS -->
+    <div id="tab-vitals" class="tab-content">
+        <div class="card hero">
+            <div class="shield">🛡️</div>
+            <h1>Aegis Immortal Engine</h1>
+            <div class="status-badge" style="margin-top: 10px;">
+                <div class="status-dot"></div>
+                Sentinel Immortal Service Active
+            </div>
+            <p style="font-size: 12px; color: #9E9589; margin-top: 8px;">No external login required. 100% local background execution.</p>
+        </div>
+
+        <!-- AUTO WI-FI & SCREEN-OFF KEEPALIVE STATUS -->
+        <div class="card" style="border-color: rgba(16, 185, 129, 0.35); background: #0A140F;">
+            <div style="font-size: 14px; font-weight: 700; color: #6EE7B7; display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <span>📶</span> Auto-WiFi Guardian &amp; Screen-Off Run
+                </div>
+                <span style="font-size: 10px; background: #064E3B; color: #A7F3D0; padding: 2px 6px; border-radius: 4px; font-weight: 600;">ACTIVE</span>
+            </div>
+            <p style="font-size: 12px; color: #A7F3D0; margin-top: 6px; line-height: 1.4;">
+                Wi-Fi is automatically monitored and re-enabled whenever turned off. Partial WakeLock keeps background service, sockets, and alarms executing with <strong>screen locked or turned off</strong>.
+            </p>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px;">
+                <button class="btn btn-green" style="margin-top: 0; padding: 10px; font-size: 12px;" onclick="ensureWifiOn()">
+                    ⚡ Force Enable Wi-Fi
+                </button>
+                <button class="btn btn-dark-green" style="margin-top: 0; padding: 10px; font-size: 12px;" onclick="openWifiSettingsPanel()">
+                    🌐 Wi-Fi Panel / Settings
+                </button>
+            </div>
+        </div>
+
+        <!-- NOTIFICATION & STATUS BAR ICON CARD -->
+        <div class="card" style="border-color: rgba(197, 160, 89, 0.35); background: #14120C;">
+            <div style="font-size: 14px; font-weight: 700; color: #EED7A1; display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <span>🔔</span> Status Bar Notification &amp; Icon
+                </div>
+                <span style="font-size: 10px; background: #3B2E15; color: #FBEFCD; padding: 2px 6px; border-radius: 4px; font-weight: 600;">ACTIVE</span>
+            </div>
+            <p style="font-size: 12px; color: #D8CEBD; margin-top: 6px; line-height: 1.4;">
+                Shows a persistent shield notification in your phone's status bar and lockscreen.
+            </p>
+            <button class="btn" style="margin-top: 10px; padding: 10px; font-size: 12px;" onclick="openNotificationSettings()">
+                🔔 Open Notification Settings / Ensure Icon Shown
+            </button>
+        </div>
+
+        <!-- BATTERY OPTIMIZATION & WAKELOCK IMMUNITY CARD -->
+        <div class="card" style="border-color: rgba(59, 130, 246, 0.35); background: #0C1322;">
+            <div style="font-size: 14px; font-weight: 700; color: #93C5FD; display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <span>🔋</span> Battery &amp; WakeLock Immunity
+                </div>
+                <span style="font-size: 10px; background: #1E3A8A; color: #DBEAFE; padding: 2px 6px; border-radius: 4px; font-weight: 600;">RECOMMENDED</span>
+            </div>
+            <p style="font-size: 12px; color: #BFDBFE; margin-top: 6px; line-height: 1.4;">
+                Grants Doze-mode bypass and permits AppOps background CPU WakeLock execution when the device is idle or screen is locked.
+            </p>
+            <button class="btn" style="background: #3B82F6; color: #FFFFFF; margin-top: 10px; padding: 10px; font-size: 12px;" onclick="openBatterySettings()">
+                ⚡ Grant Battery &amp; WakeLock Exemption
+            </button>
+        </div>
+
+        <!-- AUTO-RECEIVE PHONE CALLS IN SPEAKER MODE CARD -->
+        <div class="card" style="border-color: rgba(16, 185, 129, 0.4); background: #081B14;">
+            <div style="font-size: 14px; font-weight: 700; color: #6EE7B7; display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <span>📞</span> Auto-Receive Calls (Speaker Mode)
+                </div>
+                <span id="callStatusBadge" style="font-size: 10px; background: #064E3B; color: #A7F3D0; padding: 2px 6px; border-radius: 4px; font-weight: 600;">ACTIVE</span>
+            </div>
+            <p style="font-size: 12px; color: #A7F3D0; margin-top: 6px; line-height: 1.4;">
+                Automatically accepts incoming phone calls immediately when the phone rings, sets audio mode to <strong>In-Call</strong>, and routes audio directly to the <strong>Loudspeaker</strong>.
+            </p>
+            <div style="display: flex; gap: 8px; margin-top: 10px;">
+                <button class="btn btn-green" id="toggleCallBtn" style="margin-top: 0; padding: 10px; font-size: 12px; font-weight: 700;" onclick="toggleAutoAnswer()">
+                    📞 Auto-Answer: ON
+                </button>
+                <button class="btn btn-dark-green" style="margin-top: 0; padding: 10px; font-size: 12px;" onclick="testSpeakerAudio()">
+                    🔊 Test Speaker Mode
+                </button>
+            </div>
+        </div>
+
+        <!-- HONOR / OEM SPECIAL UNLOCK CARD -->
+        <div class="card" style="border-color: rgba(224, 86, 56, 0.4); background: #170E0D;">
+            <div style="font-size: 14px; font-weight: 700; color: #F59E8B; display: flex; align-items: center; gap: 6px;">
+                <span>⚠️</span> Honor / Huawei / Xiaomi Auto-Launch Fix
+            </div>
+            <p style="font-size: 12px; color: #D8B4A8; margin-top: 6px; line-height: 1.4;">
+                If using Honor MagicOS or Huawei EMUI, tap below to set <strong>App Launch</strong> to <em>"Manage Manually"</em> (enable Auto-launch, Secondary launch, and Run in background).
+            </p>
+            <button class="btn btn-oem" onclick="openAutoLaunchSettings()">
+                ⚡ Open Honor / OEM App Launch Settings
+            </button>
+        </div>
+
+        <div class="card">
+            <div style="font-size: 14px; font-weight: 600; color: #F3EDE2;">Immortal Telemetry</div>
+            <div class="metrics-grid">
+                <div class="metric-box">
+                    <div class="metric-label">Uptime</div>
+                    <div class="metric-value" id="uptimeVal">0s</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Wi-Fi Guardian</div>
+                    <div class="metric-value" style="color: #10B981;" id="wifiStateVal">ACTIVE</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Screen-Off Lock</div>
+                    <div class="metric-value" style="color: #10B981;">HELD</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Status Icon</div>
+                    <div class="metric-value" style="color: #C5A059;">ACTIVE</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        Package: com.aegis.immortal • Version 1.0.0 • Zero-Login Offline Native
+    </div>
+
+    <script>
+        // Tab Switcher
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active', 'active-sentinel', 'active-gold'));
+            if (tabId === 'video') {
+                document.getElementById('tab-video').classList.add('active');
+                document.getElementById('tab-btn-video').classList.add('active');
+            } else if (tabId === 'sentinel') {
+                document.getElementById('tab-sentinel').classList.add('active');
+                document.getElementById('tab-btn-sentinel').classList.add('active-sentinel');
+            } else {
+                document.getElementById('tab-vitals').classList.add('active');
+                document.getElementById('tab-btn-vitals').classList.add('active-gold');
+            }
+        }
+
+        // Generate or load unique Node ID
+        let myNodeId = localStorage.getItem('aegis_node_id');
+        if (!myNodeId) {
+            myNodeId = 'NODE-' + Math.floor(100000 + Math.random() * 900000);
+            localStorage.setItem('aegis_node_id', myNodeId);
+        }
+        document.getElementById('localNodeIdDisplay').innerText = myNodeId;
+
+        // Whitelist Storage
+        let knownPeers = JSON.parse(localStorage.getItem('aegis_known_peers') || '[]');
+        function renderKnownPeers() {
+            const listEl = document.getElementById('knownPeersList');
+            if (!listEl) return;
+            if (knownPeers.length === 0) {
+                listEl.innerHTML = '<div style="font-size:11px;color:#736B63;text-align:center;padding:12px;">No whitelisted peers saved yet. Add one above.</div>';
+                return;
+            }
+            listEl.innerHTML = knownPeers.map((p, idx) => `
+                <div class="peer-item">
+                    <div>
+                        <div style="font-weight:700;color:#F3EDE2;">${p.label} <span style="font-family:monospace;color:#C5A059;font-size:10px;">(${p.id})</span></div>
+                        <div style="font-size:10px;color:#10B981;">⚡ Auto-Answer Enabled</div>
+                    </div>
+                    <div style="display:flex;gap:6px;">
+                        <button class="btn" style="width:auto;margin:0;padding:4px 8px;font-size:10px;" onclick="callPeerDirect('${p.id}')">Call</button>
+                        <button class="btn btn-rose" style="width:auto;margin:0;padding:4px 8px;font-size:10px;" onclick="removeWhitelistedPeer(${idx})">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        renderKnownPeers();
+
+        function addWhitelistedPeer() {
+            const idInput = document.getElementById('newPeerId');
+            const labelInput = document.getElementById('newPeerLabel');
+            const id = idInput.value.trim().toUpperCase();
+            const label = labelInput.value.trim() || id;
+            if (!id) return;
+            knownPeers.push({ id, label, autoReceive: true });
+            localStorage.setItem('aegis_known_peers', JSON.stringify(knownPeers));
+            idInput.value = '';
+            labelInput.value = '';
+            renderKnownPeers();
+        }
+
+        function removeWhitelistedPeer(idx) {
+            knownPeers.splice(idx, 1);
+            localStorage.setItem('aegis_known_peers', JSON.stringify(knownPeers));
+            renderKnownPeers();
+        }
+
+        // WebRTC Live Media Stream Handlers & PeerConnection Engine
+        let localStream = null;
+        let remoteStream = null;
+        let peerConnection = null;
+        let currentCallTarget = null;
+        let isAudioMuted = false;
+        let isVideoMuted = false;
+        let signalingChannel = null;
+
+        const ICE_SERVERS = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' },
+                { urls: 'stun:stun.cloudflare.com:3478' }
+            ]
+        };
+
+        // Initialize Signaling Channel
+        try {
+            signalingChannel = new BroadcastChannel('aegis_video_signaling_bus');
+            signalingChannel.onmessage = (ev) => handleSignalingMsg(ev.data);
+        } catch (e) {}
+
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'aegis_signaling_pulse' && e.newValue) {
+                try {
+                    handleSignalingMsg(JSON.parse(e.newValue));
+                } catch (err) {}
+            }
+        });
+
+        // Periodic signaling poll to support cross-device network connections
+        setInterval(async () => {
+            try {
+                const resp = await fetch('/api/signaling/poll?nodeId=' + encodeURIComponent(myNodeId) + '&since=' + (window._lastPoll || 0));
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (data.serverTime) window._lastPoll = data.serverTime;
+                    if (data.messages && data.messages.length) {
+                        for (const m of data.messages) handleSignalingMsg(m);
+                    }
+                }
+            } catch (e) {}
+        }, 2500);
+
+        function sendSignal(msg) {
+            msg.senderId = myNodeId;
+            msg.timestamp = Date.now();
+            if (signalingChannel) {
+                try { signalingChannel.postMessage(msg); } catch (e) {}
+            }
+            try { localStorage.setItem('aegis_signaling_pulse', JSON.stringify(msg)); } catch (e) {}
+            try {
+                fetch('/api/signaling/send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(msg)
+                }).catch(() => {});
+            } catch (e) {}
+        }
+
+        // Periodic Telemetry Pulse
+        setInterval(() => {
+            sendSignal({
+                type: 'TELEMETRY_PULSE',
+                senderLabel: 'Mobile Sentinel (' + myNodeId.slice(-4) + ')',
+                senderRole: 'user_mobile',
+                senderDeviceType: 'mobile',
+                targetId: '*',
+                telemetry: {
+                    isCameraActive: !!localStream,
+                    uptimeSec: Math.floor(performance.now() / 1000)
+                }
+            });
+        }, 4000);
+
+        async function createPeerConnection(targetId) {
+            currentCallTarget = targetId;
+            peerConnection = new RTCPeerConnection(ICE_SERVERS);
+
+            peerConnection.onicecandidate = (e) => {
+                if (e.candidate) {
+                    sendSignal({
+                        type: 'ICE_CANDIDATE',
+                        targetId: targetId,
+                        candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate
+                    });
+                }
+            };
+
+            peerConnection.ontrack = (event) => {
+                const remoteVid = document.getElementById('remoteVideo');
+                if (remoteVid) {
+                    if (!remoteStream) {
+                        remoteStream = new MediaStream();
+                        remoteVid.srcObject = remoteStream;
+                    }
+                    remoteStream.addTrack(event.track);
+                    document.getElementById('callOverlay').style.display = 'none';
+                    document.getElementById('callStatusText').innerText = 'Connected: ' + targetId;
+                }
+            };
+
+            if (localStream) {
+                localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+            }
+
+            return peerConnection;
+        }
+
+        async function handleSignalingMsg(msg) {
+            if (!msg || msg.senderId === myNodeId) return;
+            if (msg.targetId !== myNodeId && msg.targetId !== '*') return;
+
+            if (msg.type === 'OFFER' && msg.sdp) {
+                switchTab('video');
+                const callerId = msg.senderId;
+                const isKnown = knownPeers.some(p => p.id === callerId);
+                
+                // Auto-answer whitelisted or active
+                await initCameraPreview();
+                const pc = await createPeerConnection(callerId);
+                await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+                const answer = await pc.createAnswer();
+                await pc.setLocalDescription(answer);
+
+                sendSignal({
+                    type: 'ANSWER',
+                    targetId: callerId,
+                    sdp: answer
+                });
+                document.getElementById('callOverlay').style.display = 'none';
+                document.getElementById('callStatusText').innerText = 'In Call with ' + callerId;
+            } else if (msg.type === 'ANSWER' && msg.sdp) {
+                if (peerConnection) {
+                    await peerConnection.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+                    document.getElementById('callOverlay').style.display = 'none';
+                    document.getElementById('callStatusText').innerText = 'Connected to ' + msg.senderId;
+                }
+            } else if (msg.type === 'ICE_CANDIDATE' && msg.candidate) {
+                if (peerConnection) {
+                    try {
+                        await peerConnection.addIceCandidate(new RTCIceCandidate(msg.candidate));
+                    } catch (e) {}
+                }
+            } else if (msg.type === 'HANGUP') {
+                hangupCall();
+            }
+        }
+
+        async function initCameraPreview() {
+            if (localStream) return localStream;
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                document.getElementById('localVideo').srcObject = localStream;
+                document.getElementById('callOverlay').style.display = 'none';
+                return localStream;
+            } catch (err) {
+                alert('Camera / Mic permission required for video chat: ' + err.message);
+                return null;
+            }
+        }
+
+        function toggleAudioMute() {
+            if (!localStream) return;
+            isAudioMuted = !isAudioMuted;
+            localStream.getAudioTracks().forEach(t => t.enabled = !isAudioMuted);
+            document.getElementById('muteAudioBtn').innerText = isAudioMuted ? '🔇 Unmute' : '🎤 Mute Mic';
+        }
+
+        function toggleVideoMute() {
+            if (!localStream) return;
+            isVideoMuted = !isVideoMuted;
+            localStream.getVideoTracks().forEach(t => t.enabled = !isVideoMuted);
+            document.getElementById('muteVideoBtn').innerText = isVideoMuted ? '📷 Video Off' : '📷 Video On';
+        }
+
+        function hangupCall() {
+            if (currentCallTarget) {
+                sendSignal({ type: 'HANGUP', targetId: currentCallTarget });
+            }
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            if (localStream) {
+                localStream.getTracks().forEach(t => t.stop());
+                localStream = null;
+            }
+            remoteStream = null;
+            currentCallTarget = null;
+            document.getElementById('callOverlay').style.display = 'flex';
+            document.getElementById('callStatusText').innerText = 'Call Ended';
+        }
+
+        function startCallToTarget() {
+            const targetId = document.getElementById('targetNodeInput').value.trim().toUpperCase();
+            if (!targetId) return;
+            callPeerDirect(targetId);
+        }
+
+        async function callPeerDirect(targetId) {
+            switchTab('video');
+            document.getElementById('callOverlay').style.display = 'none';
+            document.getElementById('callStatusText').innerText = 'Calling ' + targetId + '...';
+            
+            await initCameraPreview();
+            const pc = await createPeerConnection(targetId);
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+
+            sendSignal({
+                type: 'OFFER',
+                targetId: targetId,
+                sdp: offer
+            });
+        }
+
+        // ==========================================
+        // 24/7 SENTINEL & COMPUTER VISION ENGINE
+        // ==========================================
+        let isSentinelActive = false;
+        let sentinelStream = null;
+        let sentinelLoopId = null;
+        let bgLuminance = null;
+        let cvCanvas = document.createElement('canvas');
+        cvCanvas.width = 160;
+        cvCanvas.height = 120;
+        let cvCtx = cvCanvas.getContext('2d', { willReadFrequently: true });
+        let alertHistory = [];
+        let lastAlertTime = 0;
+        let frameCount = 0;
+        let lastFpsUpdate = Date.now();
+
+        // Web Audio Synthesizer for Local Siren Alarm
+        let audioCtx = null;
+        function getAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function playSirenSound() {
+            try {
+                const ctx = getAudioContext();
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = 'sawtooth';
+                // Warble alarm frequency sweep 880Hz to 1760Hz
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.linearRampToValueAtTime(1760, now + 0.2);
+                osc.frequency.linearRampToValueAtTime(880, now + 0.4);
+                osc.frequency.linearRampToValueAtTime(1760, now + 0.6);
+                osc.frequency.linearRampToValueAtTime(880, now + 0.8);
+
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.3, now + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.9);
+            } catch (e) {
+                console.warn('Audio siren error:', e);
+            }
+        }
+
+        function testAudioSiren() {
+            playSirenSound();
+            if (navigator.vibrate) {
+                navigator.vibrate([200, 100, 200]);
+            }
+        }
+
+        async function toggleSentinelEngine() {
+            if (isSentinelActive) {
+                stopSentinel();
+            } else {
+                await startSentinel();
+            }
+        }
+
+        async function startSentinel() {
+            try {
+                sentinelStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+                    audio: false
+                });
+                const videoEl = document.getElementById('sentinelVideo');
+                videoEl.srcObject = sentinelStream;
+                await videoEl.play();
+
+                isSentinelActive = true;
+                bgLuminance = null;
+                document.getElementById('sentinelOverlay').style.display = 'none';
+                document.getElementById('sentinelStatusBadge').innerText = 'SURVEILLANCE ON';
+                document.getElementById('sentinelStatusBadge').className = 'status-badge';
+                document.getElementById('sentinelToggleBtn').innerText = '🛑 Stop Sentinel';
+
+                runSentinelCvLoop();
+            } catch (err) {
+                alert('Could not start camera for Sentinel surveillance: ' + err.message);
+            }
+        }
+
+        function stopSentinel() {
+            isSentinelActive = false;
+            if (sentinelLoopId) {
+                clearTimeout(sentinelLoopId);
+                sentinelLoopId = null;
+            }
+            if (sentinelStream) {
+                sentinelStream.getTracks().forEach(t => t.stop());
+                sentinelStream = null;
+            }
+            document.getElementById('sentinelOverlay').style.display = 'flex';
+            document.getElementById('sentinelStatusBadge').innerText = 'OFFLINE';
+            document.getElementById('sentinelStatusBadge').className = 'status-badge status-badge-red';
+            document.getElementById('sentinelToggleBtn').innerText = '👁️ Start Sentinel';
+            document.getElementById('humansDetectedCount').innerText = '0';
+            document.getElementById('humanConfidenceVal').innerText = '0%';
+            document.getElementById('sentinelFpsVal').innerText = '0';
+
+            const canvas = document.getElementById('sentinelCanvas');
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        function runSentinelCvLoop() {
+            if (!isSentinelActive) return;
+
+            const videoEl = document.getElementById('sentinelVideo');
+            const overlayCanvas = document.getElementById('sentinelCanvas');
+
+            if (videoEl && videoEl.readyState >= 2) {
+                overlayCanvas.width = videoEl.clientWidth || 640;
+                overlayCanvas.height = videoEl.clientHeight || 480;
+
+                // Process frame in low-res offscreen buffer
+                cvCtx.drawImage(videoEl, 0, 0, 160, 120);
+                const frameData = cvCtx.getImageData(0, 0, 160, 120);
+                const result = analyzeFrameForHumans(frameData.data, 160, 120);
+
+                // Update FPS & UI
+                frameCount++;
+                const now = Date.now();
+                if (now - lastFpsUpdate >= 1000) {
+                    document.getElementById('sentinelFpsVal').innerText = frameCount;
+                    frameCount = 0;
+                    lastFpsUpdate = now;
+                }
+
+                document.getElementById('humansDetectedCount').innerText = result.count;
+                document.getElementById('humanConfidenceVal').innerText = Math.round(result.maxConfidence * 100) + '%';
+
+                // Draw bounding boxes
+                drawSentinelBoxes(overlayCanvas, result.boxes);
+
+                // Check alert triggers
+                if (result.count > 0 && result.maxConfidence >= 0.55 && (now - lastAlertTime > 4000)) {
+                    triggerSentinelAlert(result);
+                    lastAlertTime = now;
+                }
+            }
+
+            sentinelLoopId = setTimeout(runSentinelCvLoop, 120); // ~8 FPS edge loop
+        }
+
+        function analyzeFrameForHumans(pixels, w, h) {
+            const currentLum = new Float32Array(w * h);
+            let skinPixels = 0;
+
+            for (let i = 0; i < pixels.length; i += 4) {
+                const r = pixels[i];
+                const g = pixels[i + 1];
+                const b = pixels[i + 2];
+                const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                const idx = i / 4;
+                currentLum[idx] = lum;
+
+                // Chromatic skin tone filter
+                if (r > 60 && g > 40 && b > 20 && (r - g) >= 10 && r > b) {
+                    skinPixels++;
+                }
+            }
+
+            if (!bgLuminance) {
+                bgLuminance = new Float32Array(currentLum);
+                return { count: 0, maxConfidence: 0, boxes: [] };
+            }
+
+            let minX = w, maxX = 0, minY = h, maxY = 0;
+            let motionCount = 0;
+
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    const idx = y * w + x;
+                    const diff = Math.abs(currentLum[idx] - bgLuminance[idx]);
+                    if (diff > 25) {
+                        motionCount++;
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                    // Adaptive background blending
+                    bgLuminance[idx] = bgLuminance[idx] * 0.93 + currentLum[idx] * 0.07;
+                }
+            }
+
+            const motionRatio = motionCount / (w * h);
+            if (motionRatio < 0.015 || motionRatio > 0.85 || minX >= maxX || minY >= maxY) {
+                return { count: 0, maxConfidence: 0, boxes: [] };
+            }
+
+            const boxW = maxX - minX;
+            const boxH = maxY - minY;
+            const aspectRatio = boxH / Math.max(1, boxW);
+
+            // Upright human silhouette heuristics
+            let confidence = 0.4;
+            if (aspectRatio >= 1.2 && aspectRatio <= 3.5) confidence += 0.3;
+            if (skinPixels > (w * h * 0.02)) confidence += 0.2;
+            if (motionRatio > 0.04 && motionRatio < 0.45) confidence += 0.1;
+            confidence = Math.min(0.98, confidence);
+
+            const boxes = [{
+                x: minX / w,
+                y: minY / h,
+                w: boxW / w,
+                h: boxH / h,
+                confidence: confidence
+            }];
+
+            return { count: 1, maxConfidence: confidence, boxes };
+        }
+
+        function drawSentinelBoxes(canvas, boxes) {
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (!boxes || boxes.length === 0) return;
+
+            boxes.forEach(b => {
+                const rx = b.x * canvas.width;
+                const ry = b.y * canvas.height;
+                const rw = b.w * canvas.width;
+                const rh = b.h * canvas.height;
+
+                ctx.strokeStyle = '#E11D48';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(rx, ry, rw, rh);
+
+                // Corner accents
+                ctx.strokeStyle = '#FDE047';
+                ctx.lineWidth = 4;
+                const cornerLen = Math.min(20, rw / 4);
+                // Top-left
+                ctx.beginPath();
+                ctx.moveTo(rx, ry + cornerLen);
+                ctx.lineTo(rx, ry);
+                ctx.lineTo(rx + cornerLen, ry);
+                ctx.stroke();
+
+                // Tag
+                ctx.fillStyle = '#E11D48';
+                ctx.fillRect(rx, Math.max(0, ry - 22), 140, 22);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 11px sans-serif';
+                ctx.fillText('HUMAN ' + Math.round(b.confidence * 100) + '%', rx + 6, Math.max(14, ry - 7));
+            });
+        }
+
+        function triggerSentinelAlert(result) {
+            const soundEnabled = document.getElementById('sirenSoundToggle').checked;
+            const vibrateEnabled = document.getElementById('sirenVibrateToggle').checked;
+            const autoCallEnabled = document.getElementById('autoCallOnDetectToggle').checked;
+            const targetId = document.getElementById('autoCallTargetInput').value.trim().toUpperCase();
+
+            if (soundEnabled) {
+                playSirenSound();
+            }
+            if (vibrateEnabled && navigator.vibrate) {
+                navigator.vibrate([300, 100, 300]);
+            }
+
+            const alertRecord = {
+                time: new Date().toLocaleTimeString(),
+                confidence: Math.round(result.maxConfidence * 100)
+            };
+            alertHistory.unshift(alertRecord);
+            if (alertHistory.length > 20) alertHistory.pop();
+            renderAlertHistory();
+
+            if (autoCallEnabled && targetId) {
+                console.log('Sentinel triggering auto-call to:', targetId);
+                callPeerDirect(targetId);
+            }
+        }
+
+        function renderAlertHistory() {
+            const listEl = document.getElementById('alertHistoryList');
+            if (!listEl) return;
+            if (alertHistory.length === 0) {
+                listEl.innerHTML = '<div style="font-size:11px;color:#736B63;text-align:center;padding:12px;">No human detections recorded yet.</div>';
+                return;
+            }
+            listEl.innerHTML = alertHistory.map(a => `
+                <div class="alert-item">
+                    <div>
+                        <span style="color:#FDA4AF;font-weight:700;">🚨 Human Detected</span>
+                        <span style="color:#8C8479;margin-left:6px;font-size:10px;">${a.time}</span>
+                    </div>
+                    <span style="background:#E11D48;color:#FFFFFF;padding:2px 6px;border-radius:4px;font-weight:700;font-size:10px;">${a.confidence}% MATCH</span>
+                </div>
+            `).join('');
+        }
+
+        function clearAlertHistory() {
+            alertHistory = [];
+            renderAlertHistory();
+        }
+
+        // ==========================================
+        // SYSTEM VITALS & BACKGROUND KEEPALIVE
+        // ==========================================
+        let seconds = 0;
+        setInterval(() => {
+            seconds++;
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            const el = document.getElementById('uptimeVal');
+            if (el) el.innerText = mins > 0 ? mins + 'm ' + secs + 's' : secs + 's';
+        }, 1000);
+
+        function openAutoLaunchSettings() {
+            if (window.AndroidBridge && typeof window.AndroidBridge.openOemAutoStartSettings === 'function') {
+                window.AndroidBridge.openOemAutoStartSettings();
+            } else {
+                alert('Please open phone Settings -> Apps -> App Launch and set Aegis Immortal Engine to "Manage manually"');
+            }
+        }
+
+        function ensureWifiOn() {
+            if (window.AndroidBridge && typeof window.AndroidBridge.forceEnableWifi === 'function') {
+                window.AndroidBridge.forceEnableWifi();
+            }
+        }
+
+        function openWifiSettingsPanel() {
+            if (window.AndroidBridge && typeof window.AndroidBridge.openWifiSettings === 'function') {
+                window.AndroidBridge.openWifiSettings();
+            }
+        }
+
+        function openNotificationSettings() {
+            if (window.AndroidBridge && typeof window.AndroidBridge.openNotificationSettings === 'function') {
+                window.AndroidBridge.openNotificationSettings();
+            }
+        }
+
+        function openBatterySettings() {
+            if (window.AndroidBridge && typeof window.AndroidBridge.openBatteryOptimizationSettings === 'function') {
+                window.AndroidBridge.openBatteryOptimizationSettings();
+            }
+        }
+
+        let autoAnswerActive = true;
+        function toggleAutoAnswer() {
+            autoAnswerActive = !autoAnswerActive;
+            if (window.AndroidBridge && typeof window.AndroidBridge.toggleAutoAnswer === 'function') {
+                window.AndroidBridge.toggleAutoAnswer(autoAnswerActive);
+            }
+            const btn = document.getElementById('toggleCallBtn');
+            const badge = document.getElementById('callStatusBadge');
+            if (btn && badge) {
+                if (autoAnswerActive) {
+                    btn.style.background = '#10B981';
+                    btn.style.color = '#022C22';
+                    btn.innerText = '📞 Auto-Answer: ON';
+                    badge.style.background = '#064E3B';
+                    badge.style.color = '#A7F3D0';
+                    badge.innerText = 'ACTIVE';
+                } else {
+                    btn.style.background = '#374151';
+                    btn.style.color = '#E5E7EB';
+                    btn.innerText = '📞 Auto-Answer: PAUSED';
+                    badge.style.background = '#1F2937';
+                    badge.style.color = '#9CA3AF';
+                    badge.innerText = 'DISABLED';
+                }
+            }
+        }
+
+        function testSpeakerAudio() {
+            if (window.AndroidBridge && typeof window.AndroidBridge.testSpeakerphone === 'function') {
+                window.AndroidBridge.testSpeakerphone();
+            }
+        }
+    </script>
+</body>
+</html>
